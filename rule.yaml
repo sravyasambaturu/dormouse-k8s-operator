@@ -1,0 +1,12 @@
+apiVersion: dormouse.internal/v1
+kind: HibernationPolicy
+metadata:
+  name: previews
+spec:
+  selector:
+    matchLabels:
+      env: preview
+  warnAfterHours: 48
+  sleepAfterWarnHours: 24
+  deleteAfterSleepHours: 336
+  dryRun: true
