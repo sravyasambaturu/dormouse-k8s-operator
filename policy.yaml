@@ -1,0 +1,63 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: dormouse-namespaces
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE", "DELETE"]
+        resources: ["namespaces"]
+  matchConditions:
+    - name: only-the-operator
+      expression: request.userInfo.username == 'system:serviceaccount:dormouse-system:dormouse'
+  validations:
+    - expression: >-
+        has(oldObject.metadata.labels) &&
+        'dormouse.internal/enabled' in oldObject.metadata.labels &&
+        oldObject.metadata.labels['dormouse.internal/enabled'] == 'true'
+      message: namespace has not opted in to Dormouse
+    - expression: request.operation == 'DELETE' || object.metadata.labels == oldObject.metadata.labels
+      message: the operator may not change namespace labels
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: dormouse-workloads
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["deployments", "statefulsets"]
+  matchConditions:
+    - name: only-the-operator
+      expression: request.userInfo.username == 'system:serviceaccount:dormouse-system:dormouse'
+  validations:
+    - expression: >-
+        has(namespaceObject.metadata.labels) &&
+        'dormouse.internal/enabled' in namespaceObject.metadata.labels &&
+        namespaceObject.metadata.labels['dormouse.internal/enabled'] == 'true'
+      message: namespace has not opted in to Dormouse
+    - expression: object.spec.template == oldObject.spec.template
+      message: the operator may not change pod templates
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: dormouse-namespaces
+spec:
+  policyName: dormouse-namespaces
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: dormouse-workloads
+spec:
+  policyName: dormouse-workloads
+  validationActions: [Deny]
